@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Start a local Claude Code session that listens to the Slack channel.
+# Usage: claude-slack [project-dir] [extra claude flags...]
+set -euo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TARGET="${1:-$PWD}"
+[[ $# -gt 0 ]] && shift
+command -v bun >/dev/null || { echo "claude-slack: bun is not installed (https://bun.sh)" >&2; exit 1; }
+CONFIG="{\"mcpServers\":{\"slack\":{\"command\":\"bun\",\"args\":[\"$DIR/server.ts\"],\"env\":{\"SLACK_CHANNEL_ACTIVE\":\"1\"}}}}"
+cd "$TARGET"
+# caffeinate (macOS) stops idle sleep while the session runs.
+KEEP_AWAKE=(); command -v caffeinate >/dev/null && KEEP_AWAKE=(caffeinate -i)
+exec ${KEEP_AWAKE[@]+"${KEEP_AWAKE[@]}"} claude \
+  --mcp-config "$CONFIG" \
+  --dangerously-load-development-channels server:slack \
+  "$@"
